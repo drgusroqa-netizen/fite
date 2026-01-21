@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نقش الخلود - Chronicles of Eternity</title>
+    <style>
+        :root {
+            --bg-color: #0a051e;
+            --text-color: #dcdcb4;
+            --gold: #ffd700;
+            --blue: #6496ff;
+            --red: #ff5050;
+            --green: #50ff78;
+            --purple: #b464ff;
+            --shadow: #1e1432;
+            --ui-bg: rgba(20, 15, 40, 0.95);
+            --wind: #96dcff;
+            --fire: #ff6432;
+            --water: #3296ff;
+            --earth: #966432;
+            --player: #6496ff;
+            --enemy: #b43232;
+            --boss: #ff32c8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            direction: rtl;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        #stars-canvas { z-index: 1; }
+        #game-canvas { z-index: 2; }
+        #effects-canvas { z-index: 3; pointer-events: none; }
+
+        /* شاشة البداية */
+        #start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, #1a0a3e 0%, #0a051e 70%);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .game-title {
+            font-size: 4rem;
+            background: linear-gradient(90deg, var(--gold), #ffaa00, var(--purple));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 1rem;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 0.3);
+            animation: titleGlow 3s infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            0% { text-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+            100% { text-shadow: 0 0 40px rgba(255, 215, 0, 0.5); }
+        }
+
+        .character-select {
+            display: flex;
+            gap: 2rem;
+            margin: 2rem 0;
+        }
+
+        .character-option {
+            width: 120px;
+            height: 160px;
+            background: var(--ui-bg);
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            padding: 1rem;
+        }
+
+        .character-option:hover {
+            transform: translateY(-5px);
+            border-color: var(--gold);
+        }
+
+        .character-option.selected {
+            border-color: var(--gold);
+            background: rgba(255, 215, 0, 0.1);
+        }
+
+        .character-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .start-button {
+            background: linear-gradient(45deg, var(--blue), var(--purple));
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+        }
+
+        .start-button:hover {
+            transform: scale(1.05);
+        }
+
+        /* واجهة اللعبة */
+        .hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 4;
+            pointer-events: none;
+            padding: 20px;
+        }
+
+        .stats-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: var(--ui-bg);
+            padding: 15px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            min-width: 250px;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stat-bar {
+            flex: 1;
+            height: 20px;
+            background: rgba(50, 50, 50, 0.7);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .stat-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .health-fill {
+            background: linear-gradient(90deg, var(--red), #ff3030);
+        }
+
+        .mana-fill {
+            background: linear-gradient(90deg, var(--blue), #3296ff);
+        }
+
+        .xp-fill {
+            background: linear-gradient(90deg, var(--gold), #ffaa00);
+        }
+
+        .level-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--ui-bg);
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--gold);
+        }
+
+        .level-number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--gold);
+        }
+
+        .level-text {
+            font-size: 0.7rem;
+            opacity: 0.8;
+        }
+
+        /* أزرار الهجوم */
+        #attack-buttons {
+            position: absolute;
+            bottom: 120px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .attack-button {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            background: var(--ui-bg);
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .attack-button:hover {
+            transform: scale(1.1);
+            border-color: var(--gold);
+        }
+
+        .attack-button:active {
+            transform: scale(0.95);
+        }
+
+        #melee-btn {
+            background: linear-gradient(45deg, var(--red), #ff3030);
+        }
+
+        #dash-btn {
+            background: linear-gradient(45deg, var(--blue), #3296ff);
+        }
+
+        #shield-btn {
+            background: linear-gradient(45deg, var(--green), #32ff64);
+        }
+
+        /* رسائل اللعبة */
+        .game-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--ui-bg);
+            padding: 20px 40px;
+            border-radius: 15px;
+            text-align: center;
+            border: 2px solid var(--gold);
+            animation: messagePop 0.5s ease;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        @keyframes messagePop {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        /* تلميحات التحكم */
+        .control-hint {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: var(--ui-bg);
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            opacity: 0.7;
+        }
+
+        /* شاشة البوس */
+        .boss-health {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 30px;
+            background: rgba(50, 50, 50, 0.7);
+            border-radius: 15px;
+            overflow: hidden;
+            border: 2px solid var(--boss);
+            display: none;
+        }
+
+        .boss-health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--boss), #ff32c8);
+            transition: width 0.3s ease;
+        }
+
+        /* شاشة المستوى */
+        #level-up-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 5, 30, 0.95);
+            z-index: 10;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .level-up-title {
+            font-size: 2.5rem;
+            color: var(--gold);
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="stars-canvas"></canvas>
+        <canvas id="game-canvas"></canvas>
+        <canvas id="effects-canvas"></canvas>
+        
+        <!-- شاشة البداية -->
+        <div id="start-screen">
+            <h1 class="game-title">نقش الخلود</h1>
+            <p style="font-size: 1.2rem; opacity: 0.8; margin-bottom: 2rem;">اختر شخصيتك</p>
+            
+            <div class="character-select">
+                <div class="character-option selected" data-class="warrior">
+                    <div class="character-icon">⚔️</div>
+                    <h3>المحارب</h3>
+                    <p style="font-size: 0.8rem; opacity: 0.7; text-align: center;">قوة هجوم عالية</p>
+                </div>
+                <div class="character-option" data-class="mage">
+                    <div class="character-icon">🔮</div>
+                    <h3>الساحر</h3>
+                    <p style="font-size: 0.8rem; opacity: 0.7; text-align: center;">طاقة قوية</p>
+                </div>
+                <div class="character-option" data-class="rogue">
+                    <div class="character-icon">🗡️</div>
+                    <h3>اللص</h3>
+                    <p style="font-size: 0.8rem; opacity: 0.7; text-align: center;">سرعة عالية</p>
+                </div>
+            </div>
+            
+            <button id="start-game-btn" class="start-button">ابدأ المغامرة</button>
+            <p style="margin-top: 1rem; opacity: 0.6;">استخدم WASD للحركة، E للهجوم</p>
+        </div>
+
+        <!-- واجهة اللعبة -->
+        <div class="hud" style="display: none;">
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <span>❤️</span>
+                    <div class="stat-bar">
+                        <div id="health-fill" class="stat-fill health-fill" style="width: 100%"></div>
+                    </div>
+                    <span id="health-text">100/100</span>
+                </div>
+                <div class="stat-item">
+                    <span>🔵</span>
+                    <div class="stat-bar">
+                        <div id="mana-fill" class="stat-fill mana-fill" style="width: 50%"></div>
+                    </div>
+                    <span id="mana-text">50/100</span>
+                </div>
+                <div class="stat-item">
+                    <span>⭐</span>
+                    <div class="stat-bar">
+                        <div id="xp-fill" class="stat-fill xp-fill" style="width: 0%"></div>
+                    </div>
+                    <span id="xp-text">0/100</span>
+                </div>
+            </div>
+
+            <div class="level-badge">
+                <div class="level-number" id="level">1</div>
+                <div class="level-text">المستوى</div>
+            </div>
+
+            <div id="attack-buttons">
+                <button id="melee-btn" class="attack-button" title="هجوم قريب (E)">⚔️</button>
+                <button id="dash-btn" class="attack-button" title="اندفاع (Shift)">💨</button>
+                <button id="shield-btn" class="attack-button" title="درع وقائي (F)">🛡️</button>
+            </div>
+
+            <div class="control-hint">
+                E: هجوم قريب | Shift: اندفاع | F: درع
+            </div>
+        </div>
+
+        <!-- شاشة المستوى -->
+        <div id="level-up-screen">
+            <h2 class="level-up-title">🎉 ربحت مستوى! 🎉</h2>
+            <p style="font-size: 1.2rem; margin-bottom: 2rem;">اختر تحسين:</p>
+            
+            <div id="upgrade-options" style="display: flex; gap: 1rem;">
+                <!-- سيتم تعبئتها بالجافاسكريبت -->
+            </div>
+            
+            <button id="continue-btn" class="start-button" style="margin-top: 2rem;">متابعة</button>
+        </div>
+
+        <!-- شاشة البوس -->
+        <div class="boss-health">
+            <div id="boss-health-fill" class="boss-health-fill" style="width: 100%"></div>
+        </div>
+    </div>
+
+    <script>
+        // ========== التهيئة ==========
+        const GameState = {
+            START: 'start',
+            PLAYING: 'playing',
+            LEVEL_UP: 'levelUp',
+            GAME_OVER: 'gameOver'
+        };
+
+        let currentState = GameState.START;
+        let gameTime = 0;
+        let player = null;
+        let enemies = [];
+        let projectiles = [];
+        let particles = [];
+        let effects = [];
+        let stars = [];
+        let keys = {};
+        let mouse = { x: 0, y: 0 };
+        let selectedCharacter = 'warrior';
+        let waveNumber = 1;
+        let boss = null;
+
+        // العناصر DOM
+        const startScreen = document.getElementById('start-screen');
+        const hud = document.querySelector('.hud');
+        const levelUpScreen = document.getElementById('level-up-screen');
+        const bossHealthBar = document.querySelector('.boss-health');
+        const gameCanvas = document.getElementById('game-canvas');
+        const starsCanvas = document.getElementById('stars-canvas');
+        const effectsCanvas = document.getElementById('effects-canvas');
+        const ctx = gameCanvas.getContext('2d');
+        const starsCtx = starsCanvas.getContext('2d');
+        const effectsCtx = effectsCanvas.getContext('2d');
+
+        // ========== فئات اللعبة ==========
+        class Player {
+            constructor() {
+                this.x = gameCanvas.width / 2;
+                this.y = gameCanvas.height / 2;
+                this.radius = 25;
+                this.health = 100;
+                this.maxHealth = 100;
+                this.mana = 50;
+                this.maxMana = 100;
+                this.speed = 5;
+                this.level = 1;
+                this.xp = 0;
+                this.xpToNextLevel = 100;
+                this.damage = 20;
+                this.defense = 1;
+                this.criticalChance = 0.1;
+                this.dashCooldown = 0;
+                this.shieldCooldown = 0;
+                this.shieldActive = false;
+                this.shieldDuration = 0;
+                this.invincible = 0;
+                this.color = '#6496ff';
+                
+                this.setClassStats();
+            }
+
+            setClassStats() {
+                switch(selectedCharacter) {
+                    case 'warrior':
+                        this.health = 150;
+                        this.maxHealth = 150;
+                        this.damage = 30;
+                        this.defense = 2;
+                        this.color = '#ff6464';
+                        break;
+                    case 'mage':
+                        this.mana = 100;
+                        this.maxMana = 150;
+                        this.damage = 25;
+                        this.criticalChance = 0.2;
+                        this.color = '#b464ff';
+                        break;
+                    case 'rogue':
+                        this.speed = 7;
+                        this.damage = 25;
+                        this.criticalChance = 0.3;
+                        this.color = '#64ff96';
+                        break;
+                }
+            }
+
+            update(deltaTime) {
+                // الحركة
+                if (keys['w'] || keys['arrowup']) this.y -= this.speed;
+                if (keys['s'] || keys['arrowdown']) this.y += this.speed;
+                if (keys['a'] || keys['arrowleft']) this.x -= this.speed;
+                if (keys['d'] || keys['arrowright']) this.x += this.speed;
+
+                // الحدود
+                this.x = Math.max(this.radius, Math.min(gameCanvas.width - this.radius, this.x));
+                this.y = Math.max(this.radius, Math.min(gameCanvas.height - this.radius, this.y));
+
+                // تجديد الموارد
+                if (this.health < this.maxHealth) this.health += 0.05;
+                if (this.mana < this.maxMana) this.mana += 0.1;
+
+                // تحديث التوقيتات
+                if (this.dashCooldown > 0) this.dashCooldown -= deltaTime;
+                if (this.shieldCooldown > 0) this.shieldCooldown -= deltaTime;
+                if (this.shieldDuration > 0) {
+                    this.shieldDuration -= deltaTime;
+                    if (this.shieldDuration <= 0) this.shieldActive = false;
+                }
+                if (this.invincible > 0) this.invincible -= deltaTime;
+
+                this.updateUI();
+            }
+
+            draw() {
+                // الدروع
+                if (this.shieldActive) {
+                    ctx.strokeStyle = '#50ff78';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius + 10, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // تأثير عدم القابلية للإصابة
+                if (this.invincible > 0) {
+                    ctx.globalAlpha = 0.5;
+                }
+
+                // الجسد
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // الوجه
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(this.x - 8, this.y - 5, 5, 0, Math.PI * 2);
+                ctx.arc(this.x + 8, this.y - 5, 5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // العيون
+                const lookX = mouse.x - this.x;
+                const lookY = mouse.y - this.y;
+                const distance = Math.sqrt(lookX * lookX + lookY * lookY);
+                const angle = distance > 0 ? Math.atan2(lookY, lookX) : 0;
+                const pupilOffset = 3;
+
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(
+                    this.x - 8 + Math.cos(angle) * pupilOffset,
+                    this.y - 5 + Math.sin(angle) * pupilOffset,
+                    2, 0, Math.PI * 2
+                );
+                ctx.arc(
+                    this.x + 8 + Math.cos(angle) * pupilOffset,
+                    this.y - 5 + Math.sin(angle) * pupilOffset,
+                    2, 0, Math.PI * 2
+                );
+                ctx.fill();
+
+                // تعبير الفم
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y + 10, 8, 0.1 * Math.PI, 0.9 * Math.PI);
+                ctx.stroke();
+
+                ctx.globalAlpha = 1;
+            }
+
+            meleeAttack() {
+                const attackRange = 80;
+                let hitEnemy = false;
+
+                enemies.forEach(enemy => {
+                    const dx = enemy.x - this.x;
+                    const dy = enemy.y - this.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < attackRange) {
+                        const isCritical = Math.random() < this.criticalChance;
+                        const damage = isCritical ? this.damage * 2 : this.damage;
+                        
+                        enemy.takeDamage(damage);
+                        hitEnemy = true;
+
+                        // تأثيرات
+                        createParticles(enemy.x, enemy.y, isCritical ? 15 : 8, 
+                            isCritical ? '#ffd700' : '#ff6464');
+                        
+                        if (isCritical) {
+                            showDamageText(enemy.x, enemy.y - 30, `💥 ${damage}`, '#ffd700');
+                        }
+                    }
+                });
+
+                if (hitEnemy) {
+                    createEffect('melee', this.x, this.y);
+                }
+            }
+
+            dash() {
+                if (this.dashCooldown > 0) return;
+
+                const dashDistance = 100;
+                const angle = Math.atan2(mouse.y - this.y, mouse.x - this.x);
+                
+                this.x += Math.cos(angle) * dashDistance;
+                this.y += Math.sin(angle) * dashDistance;
+
+                createParticles(this.x, this.y, 20, '#6496ff');
+                this.invincible = 0.3;
+                this.dashCooldown = 2;
+            }
+
+            activateShield() {
+                if (this.shieldCooldown > 0) return;
+
+                this.shieldActive = true;
+                this.shieldDuration = 3;
+                this.shieldCooldown = 10;
+            }
+
+            takeDamage(amount) {
+                if (this.invincible > 0 || this.shieldActive) return;
+
+                const actualDamage = amount / this.defense;
+                this.health -= actualDamage;
+                this.invincible = 1;
+
+                createParticles(this.x, this.y, 10, '#ff6464');
+                showDamageText(this.x, this.y - 30, `❌ ${Math.round(actualDamage)}`, '#ff6464');
+
+                return actualDamage;
+            }
+
+            gainXP(amount) {
+                this.xp += amount;
+                if (this.xp >= this.xpToNextLevel) {
+                    this.levelUp();
+                }
+            }
+
+            levelUp() {
+                this.level++;
+                this.xp = 0;
+                this.xpToNextLevel = Math.floor(this.xpToNextLevel * 1.5);
+                
+                this.maxHealth += 20;
+                this.maxMana += 10;
+                this.damage += 5;
+                this.health = this.maxHealth;
+                this.mana = this.maxMana;
+
+                currentState = GameState.LEVEL_UP;
+                levelUpScreen.style.display = 'flex';
+                showUpgradeOptions();
+            }
+
+            updateUI() {
+                document.getElementById('health-text').textContent = 
+                    `${Math.round(this.health)}/${this.maxHealth}`;
+                document.getElementById('health-fill').style.width = 
+                    `${(this.health / this.maxHealth) * 100}%`;
+                
+                document.getElementById('mana-text').textContent = 
+                    `${Math.round(this.mana)}/${this.maxMana}`;
+                document.getElementById('mana-fill').style.width = 
+                    `${(this.mana / this.maxMana) * 100}%`;
+                
+                document.getElementById('xp-text').textContent = 
+                    `${Math.round(this.xp)}/${this.xpToNextLevel}`;
+                document.getElementById('xp-fill').style.width = 
+                    `${(this.xp / this.xpToNextLevel) * 100}%`;
+                
+                document.getElementById('level').textContent = this.level;
+            }
+        }
+
+        class Enemy {
+            constructor(type, x, y) {
+                this.type = type;
+                this.x = x;
+                this.y = y;
+                this.radius = 20;
+                this.health = 50;
+                this.maxHealth = 50;
+                this.speed = 1.5;
+                this.damage = 10;
+                this.color = '#b43232';
+                this.visionRange = 250;
+                this.attackRange = 60;
+                this.attackCooldown = 0;
+                this.xpValue = 20;
+
+                this.initType();
+            }
+
+            initType() {
+                switch(this.type) {
+                    case 'archer':
+                        this.health = 40;
+                        this.maxHealth = 40;
+                        this.speed = 2;
+                        this.damage = 15;
+                        this.color = '#966432';
+                        this.visionRange = 350;
+                        this.attackRange = 200;
+                        this.xpValue = 25;
+                        break;
+                    case 'mage':
+                        this.health = 60;
+                        this.maxHealth = 60;
+                        this.speed = 1;
+                        this.damage = 20;
+                        this.color = '#643296';
+                        this.visionRange = 300;
+                        this.xpValue = 30;
+                        break;
+                    case 'boss':
+                        this.health = 500;
+                        this.maxHealth = 500;
+                        this.radius = 40;
+                        this.speed = 1;
+                        this.damage = 30;
+                        this.color = '#ff32c8';
+                        this.visionRange = 400;
+                        this.xpValue = 200;
+                        break;
+                }
+            }
+
+            update(deltaTime) {
+                if (this.attackCooldown > 0) {
+                    this.attackCooldown -= deltaTime;
+                }
+
+                const dx = player.x - this.x;
+                const dy = player.y - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < this.visionRange) {
+                    const angle = Math.atan2(dy, dx);
+                    
+                    if (distance > this.attackRange) {
+                        this.x += Math.cos(angle) * this.speed;
+                        this.y += Math.sin(angle) * this.speed;
+                    } else if (this.attackCooldown <= 0) {
+                        this.attack();
+                        this.attackCooldown = this.type === 'boss' ? 2 : 1;
+                    }
+                }
+
+                this.x = Math.max(this.radius, Math.min(gameCanvas.width - this.radius, this.x));
+                this.y = Math.max(this.radius, Math.min(gameCanvas.height - this.radius, this.y));
+            }
+
+            attack() {
+                if (this.type === 'archer') {
+                    const angle = Math.atan2(player.y - this.y, player.x - this.x);
+                    projectiles.push({
+                        x: this.x,
+                        y: this.y,
+                        angle: angle,
+                        speed: 8,
+                        radius: 5,
+                        damage: this.damage,
+                        color: '#966432',
+                        type: 'arrow'
+                    });
+                } else if (this.type === 'mage') {
+                    const angle = Math.atan2(player.y - this.y, player.x - this.x);
+                    projectiles.push({
+                        x: this.x,
+                        y: this.y,
+                        angle: angle,
+                        speed: 6,
+                        radius: 10,
+                        damage: this.damage,
+                        color: '#ff6432',
+                        type: 'fireball'
+                    });
+                } else {
+                    const distance = Math.sqrt(
+                        Math.pow(player.x - this.x, 2) + 
+                        Math.pow(player.y - this.y, 2)
+                    );
+                    
+                    if (distance < this.attackRange) {
+                        player.takeDamage(this.damage);
+                    }
+                }
+
+                createParticles(this.x, this.y, 5, this.color);
+            }
+
+            takeDamage(amount) {
+                this.health -= amount;
+                
+                createParticles(this.x, this.y, 8, '#ffffff');
+                showDamageText(this.x, this.y - 30, `❌ ${amount}`, '#ffffff');
+
+                if (this.health <= 0) {
+                    this.onDeath();
+                    return true;
+                }
+                return false;
+            }
+
+            onDeath() {
+                player.gainXP(this.xpValue);
+                
+                for (let i = 0; i < 3; i++) {
+                    particles.push({
+                        x: this.x,
+                        y: this.y,
+                        vx: Math.random() * 4 - 2,
+                        vy: Math.random() * 4 - 2,
+                        color: '#ffd700',
+                        size: 2,
+                        life: 60,
+                        maxLife: 60,
+                        update: function() {
+                            this.x += this.vx;
+                            this.y += this.vy;
+                            this.vy += 0.1;
+                            this.life--;
+                            return this.life > 0;
+                        },
+                        draw: function(ctx) {
+                            const alpha = this.life / this.maxLife;
+                            ctx.globalAlpha = alpha;
+                            ctx.fillStyle = this.color;
+                            ctx.beginPath();
+                            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.globalAlpha = 1;
+                        }
+                    });
+                }
+
+                if (this.type === 'boss') {
+                    boss = null;
+                    bossHealthBar.style.display = 'none';
+                    waveNumber++;
+                    showMessage(`🎉 هزمت البوس! الموجة ${waveNumber}`);
+                    spawnWave();
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                const dx = player.x - this.x;
+                const dy = player.y - this.y;
+                const angle = Math.atan2(dy, dx);
+                const eyeOffset = this.radius * 0.3;
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(
+                    this.x + Math.cos(angle) * eyeOffset,
+                    this.y + Math.sin(angle) * eyeOffset,
+                    this.radius * 0.3, 0, Math.PI * 2
+                );
+                ctx.fill();
+
+                const barWidth = this.radius * 2;
+                const healthRatio = this.health / this.maxHealth;
+
+                ctx.fillStyle = '#323232';
+                ctx.fillRect(this.x - barWidth/2, this.y - this.radius - 15, barWidth, 6);
+                
+                ctx.fillStyle = this.type === 'boss' ? '#ff32c8' : '#ff6464';
+                ctx.fillRect(this.x - barWidth/2, this.y - this.radius - 15, barWidth * healthRatio, 6);
+            }
+        }
+
+        // ========== الأنظمة ==========
+        function initGame() {
+            resizeCanvases();
+            createStars();
+            setupEventListeners();
+            
+            document.querySelectorAll('.character-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.character-option').forEach(o => 
+                        o.classList.remove('selected'));
+                    this.classList.add('selected');
+                    selectedCharacter = this.dataset.class;
+                });
+            });
+
+            document.getElementById('start-game-btn').addEventListener('click', startGame);
+            
+            document.getElementById('melee-btn').addEventListener('click', () => {
+                if (player) player.meleeAttack();
+            });
+            
+            document.getElementById('dash-btn').addEventListener('click', () => {
+                if (player) player.dash();
+            });
+            
+            document.getElementById('shield-btn').addEventListener('click', () => {
+                if (player) player.activateShield();
+            });
+
+            document.getElementById('continue-btn').addEventListener('click', () => {
+                levelUpScreen.style.display = 'none';
+                currentState = GameState.PLAYING;
+            });
+
+            gameLoop();
+        }
+
+        function startGame() {
+            currentState = GameState.PLAYING;
+            startScreen.style.display = 'none';
+            hud.style.display = 'block';
+
+            player = new Player();
+            enemies = [];
+            projectiles = [];
+            particles = [];
+            effects = [];
+            waveNumber = 1;
+            
+            spawnWave();
+        }
+
+        function spawnWave() {
+            enemies = [];
+            const enemyCount = 3 + waveNumber;
+            
+            for (let i = 0; i < enemyCount; i++) {
+                const type = Math.random() < 0.3 ? 'archer' : 
+                            Math.random() < 0.2 ? 'mage' : 'guard';
+                
+                let x, y;
+                do {
+                    x = Math.random() * (gameCanvas.width - 100) + 50;
+                    y = Math.random() * (gameCanvas.height - 100) + 50;
+                } while (Math.sqrt(Math.pow(x - player.x, 2) + Math.pow(y - player.y, 2)) < 200);
+                
+                enemies.push(new Enemy(type, x, y));
+            }
+
+            if (waveNumber % 3 === 0) {
+                boss = new Enemy('boss', gameCanvas.width / 2, 100);
+                enemies.push(boss);
+                bossHealthBar.style.display = 'block';
+                showMessage(`👑 بوس الموجة ${waveNumber}!`);
+            }
+        }
+
+        function updateGame(deltaTime) {
+            if (currentState !== GameState.PLAYING || !player) return;
+
+            gameTime += deltaTime;
+
+            player.update(deltaTime);
+
+            enemies.forEach(enemy => enemy.update(deltaTime));
+            enemies = enemies.filter(enemy => enemy.health > 0);
+
+            projectiles.forEach((proj, index) => {
+                proj.x += Math.cos(proj.angle) * proj.speed;
+                proj.y += Math.sin(proj.angle) * proj.speed;
+                
+                const dx = proj.x - player.x;
+                const dy = proj.y - player.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < player.radius + proj.radius) {
+                    player.takeDamage(proj.damage);
+                    projectiles.splice(index, 1);
+                    createParticles(proj.x, proj.y, 10, proj.color);
+                }
+                
+                if (proj.x < -100 || proj.x > gameCanvas.width + 100 ||
+                    proj.y < -100 || proj.y > gameCanvas.height + 100) {
+                    projectiles.splice(index, 1);
+                }
+            });
+
+            particles = particles.filter(particle => particle.update());
+
+            if (boss) {
+                document.getElementById('boss-health-fill').style.width = 
+                    `${(boss.health / boss.maxHealth) * 100}%`;
+            }
+
+            if (enemies.length === 0 && !boss) {
+                waveNumber++;
+                showMessage(`📈 الموجة ${waveNumber}`);
+                spawnWave();
+            }
+
+            if (player.health <= 0) {
+                gameOver();
+            }
+        }
+
+        function drawGame() {
+            ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+            effectsCtx.clearRect(0, 0, effectsCanvas.width, effectsCanvas.height);
+            
+            drawStars();
+            
+            projectiles.forEach(proj => {
+                ctx.fillStyle = proj.color;
+                ctx.beginPath();
+                ctx.arc(proj.x, proj.y, proj.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            
+            enemies.forEach(enemy => enemy.draw());
+            
+            if (player) player.draw();
+            
+            particles.forEach(particle => particle.draw(effectsCtx));
+            
+            effects.forEach(effect => {
+                if (effect.type === 'damageText') {
+                    effectsCtx.fillStyle = effect.color;
+                    effectsCtx.font = 'bold 20px Arial';
+                    effectsCtx.textAlign = 'center';
+                    effectsCtx.fillText(effect.text, effect.x, effect.y);
+                }
+            });
+        }
+
+        // ========== وظائف المساعدة ==========
+        function createParticles(x, y, count, color) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.random() * 6 - 3,
+                    vy: Math.random() * 6 - 3,
+                    color: color,
+                    size: Math.random() * 3 + 1,
+                    life: Math.random() * 30 + 20,
+                    maxLife: 50,
+                    update: function() {
+                        this.x += this.vx;
+                        this.y += this.vy;
+                        this.vy += 0.1;
+                        this.life--;
+                        return this.life > 0;
+                    },
+                    draw: function(ctx) {
+                        const alpha = this.life / this.maxLife;
+                        ctx.globalAlpha = alpha;
+                        ctx.fillStyle = this.color;
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.globalAlpha = 1;
+                    }
+                });
+            }
+        }
+
+        function createEffect(type, x, y) {
+            effects.push({
+                type: type,
+                x: x,
+                y: y,
+                life: 30,
+                update: function() {
+                    this.life--;
+                    return this.life > 0;
+                }
+            });
+        }
+
+        function showDamageText(x, y, text, color) {
+            effects.push({
+                type: 'damageText',
+                x: x,
+                y: y,
+                text: text,
+                color: color,
+                life: 60,
+                update: function() {
+                    this.y -= 1;
+                    this.life--;
+                    return this.life > 0;
+                }
+            });
+        }
+
+        function showMessage(text) {
+            const message = document.createElement('div');
+            message.className = 'game-message';
+            message.textContent = text;
+            document.getElementById('game-container').appendChild(message);
+            
+            setTimeout(() => {
+                message.remove();
+            }, 2000);
+        }
+
+        function showUpgradeOptions() {
+            const options = [
+                { icon: '❤️', name: 'زيادة الصحة', desc: '+30 صحة قصوى', effect: () => {
+                    player.maxHealth += 30;
+                    player.health += 30;
+                }},
+                { icon: '🔵', name: 'زيادة الطاقة', desc: '+20 طاقة قصوى', effect: () => {
+                    player.maxMana += 20;
+                    player.mana += 20;
+                }},
+                { icon: '⚔️', name: 'قوة هجوم', desc: '+10 ضرر', effect: () => {
+                    player.damage += 10;
+                }},
+                { icon: '🛡️', name: 'دفاع', desc: '+1 دفاع', effect: () => {
+                    player.defense += 1;
+                }}
+            ];
+
+            const container = document.getElementById('upgrade-options');
+            container.innerHTML = '';
+
+            const selectedOptions = [];
+            while (selectedOptions.length < 3) {
+                const option = options[Math.floor(Math.random() * options.length)];
+                if (!selectedOptions.includes(option)) {
+                    selectedOptions.push(option);
+                    
+                    const optionDiv = document.createElement('div');
+                    optionDiv.className = 'character-option';
+                    optionDiv.style.width = '140px';
+                    optionDiv.innerHTML = `
+                        <div class="character-icon">${option.icon}</div>
+                        <h4>${option.name}</h4>
+                        <p style="font-size: 0.8rem; opacity: 0.7;">${option.desc}</p>
+                    `;
+                    
+                    optionDiv.addEventListener('click', () => {
+                        option.effect();
+                        levelUpScreen.style.display = 'none';
+                        currentState = GameState.PLAYING;
+                    });
+                    
+                    container.appendChild(optionDiv);
+                }
+            }
+        }
+
+        function gameOver() {
+            showMessage('💀 انتهت اللعبة! اضغط F5 للعب مرة أخرى');
+        }
+
+        function createStars() {
+            stars = [];
+            for (let i = 0; i < 200; i++) {
+                stars.push({
+                    x: Math.random() * starsCanvas.width,
+                    y: Math.random() * starsCanvas.height,
+                    size: Math.random() * 2 + 0.5,
+                    brightness: Math.random() * 155 + 100
+                });
+            }
+        }
+
+        function drawStars() {
+            starsCtx.clearRect(0, 0, starsCanvas.width, starsCanvas.height);
+            
+            stars.forEach(star => {
+                starsCtx.fillStyle = `rgba(${star.brightness}, ${star.brightness}, 255, 0.8)`;
+                starsCtx.beginPath();
+                starsCtx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                starsCtx.fill();
+            });
+        }
+
+        function resizeCanvases() {
+            gameCanvas.width = window.innerWidth;
+            gameCanvas.height = window.innerHeight;
+            starsCanvas.width = window.innerWidth;
+            starsCanvas.height = window.innerHeight;
+            effectsCanvas.width = window.innerWidth;
+            effectsCanvas.height = window.innerHeight;
+        }
+
+        function setupEventListeners() {
+            window.addEventListener('resize', resizeCanvases);
+            
+            window.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                keys[key] = true;
+
+                if (currentState === GameState.PLAYING) {
+                    if (key === 'e') {
+                        player.meleeAttack();
+                    } else if (key === 'shift') {
+                        player.dash();
+                    } else if (key === 'f') {
+                        player.activateShield();
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                keys[e.key.toLowerCase()] = false;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                mouse.x = e.clientX;
+                mouse.y = e.clientY;
+            });
+        }
+
+        // ========== الحلقة الرئيسية ==========
+        let lastTime = 0;
+        function gameLoop(currentTime) {
+            const deltaTime = lastTime ? (currentTime - lastTime) / 1000 : 0.016;
+            lastTime = currentTime;
+
+            updateGame(deltaTime);
+            drawGame();
+            
+            effects = effects.filter(effect => effect.update());
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // بدء اللعبة
+        initGame();
+    </script>
+</body>
+</html>
